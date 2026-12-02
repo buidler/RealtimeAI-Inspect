@@ -47,6 +47,51 @@ def _count_unique_fibers_from_csv(csv_path):
     return len(fibers), rows
 
 
+def _load_selected_by_image(csv_path):
+    selected_by_image = {}
+    if csv_path is None:
+        return selected_by_image
+    csv_path = Path(csv_path)
+    if not csv_path.exists():
+        return selected_by_image
+    try:
+        with csv_path.open("r", newline="", encoding="utf-8") as f_csv_read:
+            reader = csv.DictReader(f_csv_read)
+            for row in reader:
+                img_k = str(Path(row.get("image_path", "")).resolve())
+                try:
+                    box_i = int(row.get("box_index", -1))
+                except Exception:
+                    box_i = -1
+                if img_k == "" or box_i < 0:
+                    continue
+                selected_by_image.setdefault(img_k, set()).add(box_i)
+    except Exception:
+        return {}
+    return selected_by_image
+
+
+def _sample_contour_every_px(contour, step_px):
+    contour = np.asarray(contour, dtype=np.float32)
+    if contour.ndim != 2 or contour.shape[0] == 0:
+        return contour
+    if contour.shape[0] == 1 or step_px <= 0:
+        return contour
+    deltas = np.diff(contour, axis=0)
+    seg_lens = np.sqrt((deltas * deltas).sum(axis=1))
+    cum = np.concatenate([[0.0], np.cumsum(seg_lens, dtype=np.float32)])
+    total_len = float(cum[-1])
+    if total_len <= 1e-6:
+        return contour[:1]
+    targets = np.arange(0.0, total_len + 1e-6, float(step_px), dtype=np.float32)
+    if targets.size == 0 or abs(float(targets[-1]) - total_len) > 1e-3:
+        targets = np.concatenate([targets, np.array([total_len], dtype=np.float32)])
+    xs = np.interp(targets, cum, contour[:, 0]).astype(np.float32)
+    ys = np.interp(targets, cum, contour[:, 1]).astype(np.float32)
+    samples = np.stack([xs, ys], axis=1)
+    return samples
+
+
 def interactive_dump_patches_v2(
     config_path,
     ckpt_path,
@@ -83,6 +128,8 @@ def interactive_dump_patches_v2(
     min_area_ratio=0.05,
     score_low_thr=0.56,
     post_refine_open_iter=1,
+    sample_step_px=0.0,
+    reuse_selected_csv=None,
 ):
     config_path = _resolve_path(config_path, "config")
     ckpt_path = _resolve_path(ckpt_path, "resume")
@@ -103,6 +150,7 @@ def interactive_dump_patches_v2(
     patch_dir.mkdir(parents=True, exist_ok=True)
     csv_path = save_dir / "patches.csv"
     state_path = Path(state_path).resolve() if state_path else (save_dir / "interactive_dump_state.json")
+    reuse_selected_csv = Path(reuse_selected_csv).resolve() if reuse_selected_csv else None
 
     start_img_idx = 0
     if not disable_auto_resume and state_path.exists():
@@ -114,28 +162,20 @@ def interactive_dump_patches_v2(
         except Exception:
             start_img_idx = 0
 
-    # 从已有 csv 恢复“每张图已经选过的 box_idx”，重启时高亮显示。
-    selected_by_image = {}
-    if csv_path.exists():
-        try:
-            with csv_path.open("r", newline="", encoding="utf-8") as f_csv_read:
-                reader = csv.DictReader(f_csv_read)
-                for row in reader:
-                    img_k = str(Path(row.get("image_path", "")).resolve())
-                    try:
-                        box_i = int(row.get("box_index", -1))
-                    except Exception:
-                        box_i = -1
-                    if box_i < 0:
-                        continue
-                    selected_by_image.setdefault(img_k, set()).add(box_i)
-        except Exception:
-            selected_by_image = {}
+    # 默认从当前输出 csv 恢复已选纤维；如果指定 reuse_selected_csv，则直接复用旧选择，不要求重新点框。
+    selected_source_csv = reuse_selected_csv if reuse_selected_csv is not None else csv_path
+    selected_by_image = _load_selected_by_image(selected_source_csv)
     hist_fibers, hist_rows = _count_unique_fibers_from_csv(csv_path)
     print(
         f"[resume] start_image={start_img_idx + 1}/{len(image_paths)}, "
         f"historical_fibers={hist_fibers}, historical_patches={hist_rows}"
     )
+    if reuse_selected_csv is not None:
+        reuse_fibers, reuse_rows = _count_unique_fibers_from_csv(reuse_selected_csv)
+        print(
+            f"[reuse] selected_csv={reuse_selected_csv}, "
+            f"historical_fibers={reuse_fibers}, historical_patches={reuse_rows}"
+        )
 
     def save_state(next_image_idx):
         if disable_auto_resume:
@@ -239,17 +279,21 @@ def interactive_dump_patches_v2(
                     for ci, cand in enumerate(candidates):
                         if int(cand.get("box_idx", -1)) in selected_box_ids:
                             preselected.add(ci)
-                total_selected_base = sum(len(v) for v in selected_by_image.values()) - len(selected_box_ids)
-                selected_indices, stop_flag = _interactive_pick(
-                    image_np_orig,
-                    candidates,
-                    "Fiber Picker V2",
-                    view_max_w=view_max_width,
-                    view_max_h=view_max_height,
-                    progress_text=f"image {img_idx + 1}/{len(image_paths)}: {img_path.name}",
-                    initial_selected=preselected,
-                    total_selected_base=total_selected_base,
-                )
+                if reuse_selected_csv is not None:
+                    selected_indices = sorted(preselected)
+                    stop_flag = False
+                else:
+                    total_selected_base = sum(len(v) for v in selected_by_image.values()) - len(selected_box_ids)
+                    selected_indices, stop_flag = _interactive_pick(
+                        image_np_orig,
+                        candidates,
+                        "Fiber Picker V2",
+                        view_max_w=view_max_width,
+                        view_max_h=view_max_height,
+                        progress_text=f"image {img_idx + 1}/{len(image_paths)}: {img_path.name}",
+                        initial_selected=preselected,
+                        total_selected_base=total_selected_base,
+                    )
             if stop_flag:
                 stop_all = True
             if not selected_indices:
@@ -263,9 +307,12 @@ def interactive_dump_patches_v2(
                 trad_mask_full = _rasterize_polygon_to_mask(contour, im_pil.size)
                 hq_mask_full = c["hq_mask"] if c["hq_mask"] is not None else np.zeros((h, w), dtype=np.uint8)
 
-                num_samples = min(32, len(contour))
-                idx = np.linspace(0, len(contour) - 1, num_samples).astype(int)
-                samples = contour[idx]
+                if sample_step_px > 0:
+                    samples = _sample_contour_every_px(contour, sample_step_px)
+                else:
+                    num_samples = min(32, len(contour))
+                    idx = np.linspace(0, len(contour) - 1, num_samples).astype(int)
+                    samples = contour[idx]
                 patch_size = 64
                 half = patch_size // 2
                 for k, (x, y) in enumerate(samples):
@@ -371,6 +418,8 @@ def main():
     parser.add_argument("--min-area-ratio", type=float, default=0.05)
     parser.add_argument("--score-low-thr", type=float, default=0.56)
     parser.add_argument("--post-refine-open-iter", type=int, default=1)
+    parser.add_argument("--sample-step-px", type=float, default=0.0, help="大于0时按轮廓弧长每隔多少像素采一个点；例如 10 表示每 10px 取一个点。")
+    parser.add_argument("--reuse-selected-csv", type=str, default="", help="复用旧 patches.csv 里的已选纤维，直接重采 patch，不再重新选择纤维。")
     args = parser.parse_args()
 
     interactive_dump_patches_v2(
@@ -409,6 +458,8 @@ def main():
         min_area_ratio=args.min_area_ratio,
         score_low_thr=args.score_low_thr,
         post_refine_open_iter=args.post_refine_open_iter,
+        sample_step_px=args.sample_step_px,
+        reuse_selected_csv=args.reuse_selected_csv,
     )
 
 

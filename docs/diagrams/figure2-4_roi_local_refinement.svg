@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="540" viewBox="0 0 1120 540" font-family="'Helvetica Neue', Arial, 'Microsoft YaHei', sans-serif">
+  <rect width="1120" height="540" fill="#ffffff"/>
+
+  <!-- ===== Left: initial candidate result ===== -->
+  <rect x="70" y="110" width="260" height="260" fill="#f6f8f9" stroke="#c2ccd4" stroke-width="1"/>
+  <ellipse cx="150" cy="190" rx="40" ry="52" fill="#ced8e0" stroke="#94a2ae" stroke-width="0.9"/>
+  <ellipse cx="250" cy="210" rx="32" ry="44" fill="#ced8e0" stroke="#94a2ae" stroke-width="0.9"/>
+  <ellipse cx="185" cy="310" rx="38" ry="30" fill="#ced8e0" stroke="#94a2ae" stroke-width="0.9"/>
+  <ellipse cx="150" cy="190" rx="40" ry="52" fill="none" stroke="#6b8faf" stroke-width="1.6"/>
+  <rect x="140" y="170" width="110" height="110" fill="none" stroke="#34688f" stroke-width="1.8"/>
+  <text x="195" y="164" text-anchor="middle" font-size="13" fill="#34688f">ROI</text>
+  <text x="200" y="406" text-anchor="middle" font-size="16" fill="#1f2933">初始分割结果</text>
+
+  <!-- Magnifier cone -->
+  <line x1="140" y1="170" x2="660" y2="80" stroke="#b3bcc4" stroke-width="1" stroke-dasharray="5 4"/>
+  <line x1="250" y1="280" x2="660" y2="420" stroke="#b3bcc4" stroke-width="1" stroke-dasharray="5 4"/>
+
+  <!-- ===== Right: enlarged ROI ===== -->
+  <rect x="660" y="80" width="380" height="340" fill="#f6f8f9" stroke="#c2ccd4" stroke-width="1"/>
+  <ellipse cx="790" cy="210" rx="70" ry="95" fill="#a7bccb" stroke="#7f9bb0" stroke-width="1"/>
+  <ellipse cx="925" cy="250" rx="58" ry="80" fill="#c3d0da" stroke="#9fb2be" stroke-width="1"/>
+  <ellipse cx="790" cy="210" rx="80" ry="107" fill="none" stroke="#b0703a" stroke-width="2" stroke-dasharray="7 5"/>
+  <ellipse cx="790" cy="210" rx="70" ry="95" fill="none" stroke="#2f6f4f" stroke-width="2.4"/>
+  <text x="700" y="102" font-size="13" fill="#7b8794">局部放大</text>
+
+  <!-- Legend -->
+  <line x1="660" y1="446" x2="704" y2="446" stroke="#b0703a" stroke-width="2" stroke-dasharray="7 5"/>
+  <text x="714" y="451" font-size="14" fill="#33414d">初始掩膜边界</text>
+  <line x1="660" y1="478" x2="704" y2="478" stroke="#2f6f4f" stroke-width="2.4"/>
+  <text x="714" y="483" font-size="14" fill="#33414d">细化后边界</text>
+</svg>

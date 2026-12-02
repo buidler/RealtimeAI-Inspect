@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="660" viewBox="0 0 1100 660" font-family="'Helvetica Neue', Arial, 'Microsoft YaHei', sans-serif">
+  <rect width="1100" height="660" fill="#ffffff"/>
+  <defs>
+    <marker id="ar2" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7b8794"/>
+    </marker>
+    <marker id="ar2s" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#9aa5b1"/>
+    </marker>
+  </defs>
+
+  <!-- Encoder blocks -->
+  <rect x="280" y="90" width="200" height="64" fill="#dde6ee" stroke="#8a97a3" stroke-width="1.2"/>
+  <rect x="300" y="185" width="160" height="56" fill="#d5e0ea" stroke="#8a97a3" stroke-width="1.2"/>
+  <rect x="320" y="272" width="120" height="48" fill="#cddae6" stroke="#8a97a3" stroke-width="1.2"/>
+  <rect x="340" y="352" width="80" height="42" fill="#c5d4e2" stroke="#8a97a3" stroke-width="1.2"/>
+
+  <!-- Decoder blocks -->
+  <rect x="680" y="352" width="80" height="42" fill="#e6e2da" stroke="#8a97a3" stroke-width="1.2"/>
+  <rect x="660" y="272" width="120" height="48" fill="#e9e6df" stroke="#8a97a3" stroke-width="1.2"/>
+  <rect x="640" y="185" width="160" height="56" fill="#ece9e3" stroke="#8a97a3" stroke-width="1.2"/>
+  <rect x="620" y="90" width="200" height="64" fill="#efede8" stroke="#8a97a3" stroke-width="1.2"/>
+
+  <!-- Bottleneck bar -->
+  <rect x="340" y="470" width="420" height="40" fill="#eef2f5" stroke="#9aa5b1" stroke-width="1.2"/>
+
+  <!-- Encoder vertical spine -->
+  <line x1="380" y1="154" x2="380" y2="183" stroke="#7b8794" stroke-width="1.4" marker-end="url(#ar2)"/>
+  <line x1="380" y1="241" x2="380" y2="270" stroke="#7b8794" stroke-width="1.4" marker-end="url(#ar2)"/>
+  <line x1="380" y1="320" x2="380" y2="350" stroke="#7b8794" stroke-width="1.4" marker-end="url(#ar2)"/>
+  <line x1="380" y1="394" x2="380" y2="468" stroke="#7b8794" stroke-width="1.4" marker-end="url(#ar2)"/>
+
+  <!-- Bottleneck to decoder -->
+  <line x1="720" y1="470" x2="720" y2="396" stroke="#7b8794" stroke-width="1.4" marker-end="url(#ar2)"/>
+  <!-- Decoder vertical spine (upward) -->
+  <line x1="720" y1="352" x2="720" y2="323" stroke="#7b8794" stroke-width="1.4" marker-end="url(#ar2)"/>
+  <line x1="720" y1="272" x2="720" y2="243" stroke="#7b8794" stroke-width="1.4" marker-end="url(#ar2)"/>
+  <line x1="720" y1="185" x2="720" y2="156" stroke="#7b8794" stroke-width="1.4" marker-end="url(#ar2)"/>
+
+  <!-- Skip connections -->
+  <line x1="480" y1="122" x2="618" y2="122" stroke="#9aa5b1" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#ar2s)"/>
+  <line x1="460" y1="213" x2="638" y2="213" stroke="#9aa5b1" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#ar2s)"/>
+  <line x1="440" y1="296" x2="658" y2="296" stroke="#9aa5b1" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#ar2s)"/>
+  <line x1="420" y1="373" x2="678" y2="373" stroke="#9aa5b1" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#ar2s)"/>
+
+  <!-- Labels -->
+  <text x="380" y="66" text-anchor="middle" font-size="16" fill="#1f2933">输入图像</text>
+  <text x="720" y="66" text-anchor="middle" font-size="16" fill="#1f2933">分割结果</text>
+  <text x="550" y="300" text-anchor="middle" font-size="15" fill="#7b8794" transform="rotate(-90 550 300)">跳层连接</text>
+  <text x="380" y="127" text-anchor="middle" font-size="14" fill="#33414d">输入特征</text>
+  <text x="720" y="127" text-anchor="middle" font-size="14" fill="#33414d">输出预测</text>
+  <text x="550" y="538" text-anchor="middle" font-size="16" fill="#1f2933">瓶颈特征</text>
+  <text x="380" y="614" text-anchor="middle" font-size="17" fill="#1f2933">编码器</text>
+  <text x="380" y="636" text-anchor="middle" font-size="12.5" fill="#7b8794">Encoder</text>
+  <text x="720" y="614" text-anchor="middle" font-size="17" fill="#1f2933">解码器</text>
+  <text x="720" y="636" text-anchor="middle" font-size="12.5" fill="#7b8794">Decoder</text>
+</svg>

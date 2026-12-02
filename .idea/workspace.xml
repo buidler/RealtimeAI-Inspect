@@ -1,7 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="ChangeListManager">
-    <list default="true" id="a6109a06-5a4d-4f3a-8e9c-0c1713bf0a6c" name="更改" comment="探索到了更好的绘制轮廓算法" />
+    <list default="true" id="a6109a06-5a4d-4f3a-8e9c-0c1713bf0a6c" name="更改" comment="两个轮廓算法可以交叉选择最优结果图像，不只是局限于算法二选一，最终选取标准已拟定，在cross_select文件中">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/RtDETRv2/references/deploy/rtdetrv2_hqsam_infer.py" beforeDir="false" afterPath="$PROJECT_DIR$/RtDETRv2/references/deploy/rtdetrv2_hqsam_infer.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/RtDETRv2/references/deploy/rtdetrv2_hqsam_infer_v2.py" beforeDir="false" afterPath="$PROJECT_DIR$/RtDETRv2/references/deploy/rtdetrv2_hqsam_infer_v2.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/RtDETRv2/references/deploy/rtdetrv2_hqsam_infer_v3.py" beforeDir="false" afterPath="$PROJECT_DIR$/RtDETRv2/references/deploy/rtdetrv2_hqsam_infer_v3.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/RtDETRv2/tools/annotate_boundary_patches.py" beforeDir="false" afterPath="$PROJECT_DIR$/RtDETRv2/tools/annotate_boundary_patches.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/RtDETRv2/tools/interactive_dump_boundary_patches.py" beforeDir="false" afterPath="$PROJECT_DIR$/RtDETRv2/tools/interactive_dump_boundary_patches.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/RtDETRv2/tools/interactive_dump_boundary_patches_v2.py" beforeDir="false" afterPath="$PROJECT_DIR$/RtDETRv2/tools/interactive_dump_boundary_patches_v2.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/RtDETRv2/tools/train_boundary_head.py" beforeDir="false" afterPath="$PROJECT_DIR$/RtDETRv2/tools/train_boundary_head.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/RtDETRv2/tools/visualize_training_results.py" beforeDir="false" afterPath="$PROJECT_DIR$/RtDETRv2/tools/visualize_training_results.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/debug.log" beforeDir="false" afterPath="$PROJECT_DIR$/debug.log" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -146,7 +157,15 @@
       <option name="project" value="LOCAL" />
       <updated>1777283224950</updated>
     </task>
-    <option name="localTasksCounter" value="12" />
+    <task id="LOCAL-00012" summary="两个轮廓算法可以交叉选择最优结果图像，不只是局限于算法二选一，最终选取标准已拟定，在cross_select文件中">
+      <option name="closed" value="true" />
+      <created>1778425666395</created>
+      <option name="number" value="00012" />
+      <option name="presentableId" value="LOCAL-00012" />
+      <option name="project" value="LOCAL" />
+      <updated>1778425666395</updated>
+    </task>
+    <option name="localTasksCounter" value="13" />
     <servers />
   </component>
   <component name="Vcs.Log.Tabs.Properties">
@@ -170,6 +189,7 @@
     <MESSAGE value="修正文件名，添加自主选择纤维轮廓采样的策略，防止随机采样造成的1/0标签比例失衡" />
     <MESSAGE value="探索更好的绘制轮廓算法" />
     <MESSAGE value="探索到了更好的绘制轮廓算法" />
-    <option name="LAST_COMMIT_MESSAGE" value="探索到了更好的绘制轮廓算法" />
+    <MESSAGE value="两个轮廓算法可以交叉选择最优结果图像，不只是局限于算法二选一，最终选取标准已拟定，在cross_select文件中" />
+    <option name="LAST_COMMIT_MESSAGE" value="两个轮廓算法可以交叉选择最优结果图像，不只是局限于算法二选一，最终选取标准已拟定，在cross_select文件中" />
   </component>
 </project>

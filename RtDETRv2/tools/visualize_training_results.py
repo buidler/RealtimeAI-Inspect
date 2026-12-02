@@ -13,6 +13,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+from torchvision.ops import box_convert
 from torchvision.utils import draw_bounding_boxes
 from torchvision.transforms.functional import convert_image_dtype, to_pil_image
 
@@ -255,12 +256,81 @@ def plot_labels_and_correlogram(label_stats, output_dir: Path) -> None:
 
 def collect_detection_stats(model, postprocessor, dataloader, device, iou_threshold: float = 0.5):
     # 在验证集上收集检测结果，计算 P/R/F1 曲线和混淆矩阵
+    from torchvision.ops import box_iou
+
+    def _restore_gt_boxes_to_orig_size(boxes: torch.Tensor, target: dict, input_h: int, input_w: int) -> torch.Tensor:
+        boxes = boxes.detach().cpu().to(torch.float32).clone()
+        if boxes.numel() == 0:
+            return boxes
+
+        # 支持两种常见标注口径：
+        # 1) 归一化框 [0, 1]
+        # 2) 预处理后输入尺寸上的绝对坐标（本项目验证集当前为 640x640 坐标系）
+        max_val = float(boxes.max())
+        if max_val <= 1.5:
+            boxes[:, [0, 2]] *= float(input_w)
+            boxes[:, [1, 3]] *= float(input_h)
+
+        orig_size = target.get("orig_size")
+        if orig_size is None:
+            return boxes
+
+        if isinstance(orig_size, torch.Tensor):
+            orig_size = orig_size.detach().cpu().to(torch.float32)
+        else:
+            orig_size = torch.as_tensor(orig_size, dtype=torch.float32)
+        orig_w = float(orig_size[0])
+        orig_h = float(orig_size[1])
+
+        # 若目标框仍落在输入尺寸范围内，则按输入尺寸缩放回原图坐标系。
+        if (
+            (abs(orig_w - float(input_w)) > 1e-3 or abs(orig_h - float(input_h)) > 1e-3)
+            and float(boxes[:, [0, 2]].max()) <= float(input_w) + 1.0
+            and float(boxes[:, [1, 3]].max()) <= float(input_h) + 1.0
+        ):
+            boxes[:, [0, 2]] *= orig_w / float(input_w)
+            boxes[:, [1, 3]] *= orig_h / float(input_h)
+
+        boxes[:, [0, 2]] = boxes[:, [0, 2]].clamp_(0.0, orig_w)
+        boxes[:, [1, 3]] = boxes[:, [1, 3]].clamp_(0.0, orig_h)
+        return boxes
+
+    def _collapse_threshold_curves(scores_sorted: np.ndarray, matches_sorted: np.ndarray, total_gt: int) -> dict:
+        tps = np.cumsum(matches_sorted)
+        fps = np.cumsum(1.0 - matches_sorted)
+        precision = tps / np.maximum(tps + fps, 1e-12)
+        recall = tps / float(total_gt)
+        f1 = 2 * precision * recall / np.maximum(precision + recall, 1e-12)
+
+        change_idx = np.where(np.diff(scores_sorted))[0]
+        keep_idx = np.r_[change_idx, scores_sorted.size - 1]
+
+        thr_curve = scores_sorted[keep_idx][::-1]
+        precision_curve = precision[keep_idx][::-1]
+        recall_curve = recall[keep_idx][::-1]
+        f1_curve = f1[keep_idx][::-1]
+
+        # PR 曲线使用 precision envelope，避免出现明显不合理的锯齿反弹。
+        pr_recall = np.r_[0.0, recall, 1.0]
+        pr_precision = np.r_[1.0, precision, 0.0]
+        pr_precision = np.maximum.accumulate(pr_precision[::-1])[::-1]
+
+        return {
+            "thresholds": thr_curve,
+            "precision": precision_curve,
+            "recall": recall_curve,
+            "f1": f1_curve,
+            "pr_recall": pr_recall,
+            "pr_precision": pr_precision,
+        }
+
     all_scores = []
     all_matches = []
     total_gt = 0
     confusion = None
     max_class = -1
     for samples, targets in dataloader:
+        input_h, input_w = int(samples.shape[-2]), int(samples.shape[-1])
         samples = samples.to(device)
         processed_targets = []
         for t in targets:
@@ -300,6 +370,7 @@ def collect_detection_stats(model, postprocessor, dataloader, device, iou_thresh
                 boxes_g = boxes_g.detach().cpu()
             else:
                 boxes_g = torch.as_tensor(boxes_g)
+            boxes_g = _restore_gt_boxes_to_orig_size(boxes_g, tgt, input_h=input_h, input_w=input_w)
             if isinstance(labels_g, torch.Tensor):
                 labels_g = labels_g.detach().cpu().to(torch.int64)
             else:
@@ -328,7 +399,6 @@ def collect_detection_stats(model, postprocessor, dataloader, device, iou_thresh
                     h, w = confusion.shape
                     new_conf[:h, :w] = confusion
                     confusion = new_conf
-            from torchvision.ops import box_iou
 
             # 计算预测框和 GT 框的 IoU，用于按 IoU 阈值进行匹配
             ious = box_iou(boxes_p, boxes_g).numpy()
@@ -339,18 +409,24 @@ def collect_detection_stats(model, postprocessor, dataloader, device, iou_thresh
             for idx in order:
                 if ious.size == 0:
                     break
-                iou_row = ious[idx]
-                best_gt = int(iou_row.argmax())
-                best_iou = float(iou_row[best_gt])
-                if best_iou >= iou_threshold and best_gt not in used_gt:
-                    gt_cls = int(labels_g_np[best_gt])
-                    pred_cls = int(labels_p_np[idx])
-                    # 在混淆矩阵中累计 GT 类别与预测类别的对应次数
-                    if confusion is not None and gt_cls < confusion.shape[0] and pred_cls < confusion.shape[1]:
-                        confusion[gt_cls, pred_cls] += 1
-                    if pred_cls == gt_cls:
-                        is_tp[idx] = True
-                    used_gt.add(best_gt)
+                pred_cls = int(labels_p_np[idx])
+                same_class = np.where(labels_g_np == pred_cls)[0]
+                same_class = np.array([gt_idx for gt_idx in same_class if gt_idx not in used_gt], dtype=np.int64)
+                if same_class.size == 0:
+                    continue
+
+                iou_row = ious[idx, same_class]
+                best_pos = int(iou_row.argmax())
+                best_gt = int(same_class[best_pos])
+                best_iou = float(iou_row[best_pos])
+                if best_iou < iou_threshold:
+                    continue
+
+                gt_cls = int(labels_g_np[best_gt])
+                if confusion is not None and gt_cls < confusion.shape[0] and pred_cls < confusion.shape[1]:
+                    confusion[gt_cls, pred_cls] += 1
+                is_tp[idx] = True
+                used_gt.add(best_gt)
             all_scores.extend(scores_np.tolist())
             all_matches.extend(is_tp.astype(int).tolist())
     if total_gt == 0 or not all_scores:
@@ -361,16 +437,14 @@ def collect_detection_stats(model, postprocessor, dataloader, device, iou_thresh
     order = np.argsort(-scores_arr)
     scores_sorted = scores_arr[order]
     matches_sorted = matches_arr[order]
-    tps = np.cumsum(matches_sorted)
-    fps = np.cumsum(1.0 - matches_sorted)
-    precision = tps / np.maximum(tps + fps, 1e-12)
-    recall = tps / float(total_gt)
-    f1 = 2 * precision * recall / np.maximum(precision + recall, 1e-12)
+    curve_stats = _collapse_threshold_curves(scores_sorted, matches_sorted, total_gt)
     return {
-        "thresholds": scores_sorted,
-        "precision": precision,
-        "recall": recall,
-        "f1": f1,
+        "thresholds": curve_stats["thresholds"],
+        "precision": curve_stats["precision"],
+        "recall": curve_stats["recall"],
+        "f1": curve_stats["f1"],
+        "pr_recall": curve_stats["pr_recall"],
+        "pr_precision": curve_stats["pr_precision"],
         "confusion": confusion,
     }
 
@@ -418,7 +492,9 @@ def plot_pr_curves(stats, output_dir: Path) -> None:
     fig3.savefig(str(output_dir / "R_curve.png"), dpi=300)
     plt.close(fig3)
     fig4, ax4 = plt.subplots(figsize=(6, 4))
-    ax4.plot(recall, precision)
+    pr_recall = stats.get("pr_recall", recall)
+    pr_precision = stats.get("pr_precision", precision)
+    ax4.plot(pr_recall, pr_precision)
     ax4.set_xlabel("Recall")
     ax4.set_ylabel("Precision")
     ax4.set_title("PR Curve")
@@ -491,6 +567,23 @@ def plot_confusion_matrices(stats, output_dir: Path) -> None:
 
 def save_random_batches(dataloader, output_dir: Path, prefix: str, num_batches: int = 5) -> None:
     # 随机保存若干个 batch 中的第一张图像，并在上面画出标注框
+    def _prepare_boxes_for_drawing(boxes: torch.Tensor, image_h: int, image_w: int) -> torch.Tensor:
+        boxes = boxes.detach().cpu().to(torch.float32).clone()
+        if boxes.numel() == 0:
+            return boxes
+
+        if float(boxes.max()) <= 1.5:
+            boxes[:, [0, 2]] *= float(image_w)
+            boxes[:, [1, 3]] *= float(image_h)
+
+        # 训练集常见为 cxcywh；若并非标准 xyxy，则转换后再绘制。
+        if bool((boxes[:, 2] < boxes[:, 0]).any() or (boxes[:, 3] < boxes[:, 1]).any()):
+            boxes = box_convert(boxes, in_fmt="cxcywh", out_fmt="xyxy")
+
+        boxes[:, [0, 2]] = boxes[:, [0, 2]].clamp_(0.0, float(image_w))
+        boxes[:, [1, 3]] = boxes[:, [1, 3]].clamp_(0.0, float(image_h))
+        return boxes
+
     _ensure_dir(output_dir)
     count = 0
     for batch_idx, (images, targets) in enumerate(dataloader):
@@ -513,7 +606,7 @@ def save_random_batches(dataloader, output_dir: Path, prefix: str, num_batches: 
         else:
             if not isinstance(boxes, torch.Tensor):
                 boxes = torch.as_tensor(boxes)
-            boxes_cpu = boxes.detach().cpu()
+            boxes_cpu = _prepare_boxes_for_drawing(boxes, image_h=int(img_uint8.shape[1]), image_w=int(img_uint8.shape[2]))
             annotated = draw_bounding_boxes(img_uint8, boxes_cpu, colors="yellow", width=2)
         pil_img = to_pil_image(annotated)
         filename = f"{prefix}_batch_{batch_idx}.png"

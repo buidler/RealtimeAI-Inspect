@@ -369,6 +369,8 @@ def _run_inference(
     save_dir,
     conservative_boundary,
     boundary_head_ckpt=None,
+    draw_detections=True,
+    output_suffix="",
 ):
     # 1. 构建 RT-DETRv2 部署模型（只做前向推理，不参与训练和反向传播）
     device = torch.device(device)
@@ -389,6 +391,8 @@ def _run_inference(
     labels, boxes, scores = model(im_data, orig_size)
     os.makedirs(save_dir, exist_ok=True)
     drawer = ImageDraw.Draw(im_pil)
+    final_mask_im = Image.new("L", (w, h), 0)
+    final_mask_draw = ImageDraw.Draw(final_mask_im)
     # 4. 只保留置信度大于阈值的检测框
     scr = scores[0]
     lab = labels[0]
@@ -466,12 +470,13 @@ def _run_inference(
     # 6. 遍历每个检测框，画框和文本，并根据开关选择 HQ-SAM / 传统轮廓 / 混合模式
     for j, b in enumerate(box):
         b_np = b.detach().cpu().numpy()
-        drawer.rectangle(list(b_np), outline="red")
-        drawer.text(
-            (float(b_np[0]), float(b_np[1])),
-            text=f"{lab[j].item()} {round(scr[j].item(), 2)}",
-            fill="blue",
-        )
+        if draw_detections:
+            drawer.rectangle(list(b_np), outline="red")
+            drawer.text(
+                (float(b_np[0]), float(b_np[1])),
+                text=f"{lab[j].item()} {round(scr[j].item(), 2)}",
+                fill="blue",
+            )
         hq_pts = None
         hq_mask = None
         trad_mask_full = None
@@ -575,16 +580,22 @@ def _run_inference(
                 continue
             pts_seq = [(float(p[0]), float(p[1])) for p in pts]
             drawer.line(pts_seq + [pts_seq[0]], fill="yellow", width=2)
+            final_mask_draw.polygon(pts_seq, outline=255, fill=255)
     # 7. 按模式组合输出文件名并保存结果图
     stem, _ = os.path.splitext(os.path.basename(image_path))
+    suffix = f"_{output_suffix}" if output_suffix else ""
     if use_hq_sam:
-        out_name = f"{stem}_hqsam_contours.jpg"
+        out_name = f"{stem}_hqsam_contours{suffix}.jpg"
+        mask_name = f"{stem}_hqsam_mask{suffix}.png"
     elif use_traditional_contours:
-        out_name = f"{stem}_contours.jpg"
+        out_name = f"{stem}_contours{suffix}.jpg"
+        mask_name = f"{stem}_mask{suffix}.png"
     else:
-        out_name = f"{stem}_det.jpg"
+        out_name = f"{stem}_det{suffix}.jpg"
+        mask_name = f"{stem}_mask{suffix}.png"
     out_path = os.path.join(save_dir, out_name)
     im_pil.save(out_path)
+    final_mask_im.save(os.path.join(save_dir, mask_name))
     return out_path
 
 
@@ -610,6 +621,17 @@ def main():
         action="store_true",
         help="启用保守边界模式：HQ-SAM 轮廓提取时不做腐蚀，尽量保留细小凹陷。",
     )
+    parser.add_argument(
+        "--no-detection-annotations",
+        action="store_true",
+        help="不绘制检测框和分数文本，仅保留轮廓可视化。",
+    )
+    parser.add_argument(
+        "--output-suffix",
+        type=str,
+        default="",
+        help="输出文件名后缀，不含前导下划线。",
+    )
 
     args = parser.parse_args()
 
@@ -626,6 +648,8 @@ def main():
         save_dir=args.save_dir,
         conservative_boundary=args.conservative_boundary,
         boundary_head_ckpt=args.boundary_head_ckpt,
+        draw_detections=not args.no_detection_annotations,
+        output_suffix=args.output_suffix,
     )
     print(f"saved result to {out_path}")
 

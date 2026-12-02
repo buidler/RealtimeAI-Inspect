@@ -1,0 +1,49 @@
+figure6-6 可选单图推理样本清单
+说明：
+- 图6-6 的（a）为输入图像 `stem.jpg`
+- 图6-6 的（b）为对应结果图 `stem_hqsam_contours.jpg`
+- 本清单仅对应 `RtDETRv2/output/val43_batch_summary` 中的 43 张真实输出
+
+00001    00001_hqsam_contours.jpg
+00004    00004_hqsam_contours.jpg
+00006    00006_hqsam_contours.jpg
+00014    00014_hqsam_contours.jpg
+00017    00017_hqsam_contours.jpg
+00018    00018_hqsam_contours.jpg
+00020    00020_hqsam_contours.jpg
+00021    00021_hqsam_contours.jpg
+00026    00026_hqsam_contours.jpg
+00028    00028_hqsam_contours.jpg
+00040    00040_hqsam_contours.jpg
+00043    00043_hqsam_contours.jpg
+00049    00049_hqsam_contours.jpg
+00050    00050_hqsam_contours.jpg
+00054    00054_hqsam_contours.jpg
+00070    00070_hqsam_contours.jpg
+00072    00072_hqsam_contours.jpg
+00073    00073_hqsam_contours.jpg
+00076    00076_hqsam_contours.jpg
+00086    00086_hqsam_contours.jpg
+00090    00090_hqsam_contours.jpg
+00109    00109_hqsam_contours.jpg
+00111    00111_hqsam_contours.jpg
+00116    00116_hqsam_contours.jpg
+00133    00133_hqsam_contours.jpg
+00142    00142_hqsam_contours.jpg
+00144    00144_hqsam_contours.jpg
+00148    00148_hqsam_contours.jpg
+00157    00157_hqsam_contours.jpg
+00159    00159_hqsam_contours.jpg
+00160    00160_hqsam_contours.jpg
+00180    00180_hqsam_contours.jpg
+00182    00182_hqsam_contours.jpg
+00194    00194_hqsam_contours.jpg
+00197    00197_hqsam_contours.jpg
+00201    00201_hqsam_contours.jpg
+00204    00204_hqsam_contours.jpg
+00210    00210_hqsam_contours.jpg
+00214    00214_hqsam_contours.jpg
+00217    00217_hqsam_contours.jpg
+00226    00226_hqsam_contours.jpg
+00235    00235_hqsam_contours.jpg
+00241    00241_hqsam_contours.jpg

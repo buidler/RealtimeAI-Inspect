@@ -131,8 +131,6 @@ def _interactive_pick(
     h, w = image_np.shape[:2]
     view_w = max(1, int(view_max_w))
     view_h = max(1, int(view_max_h))
-    pan_x_max = max(0, w - view_w)
-    pan_y_max = max(0, h - view_h)
     ui = {
         "selected": selected,
         "dragging": False,
@@ -144,15 +142,35 @@ def _interactive_pick(
         "last_y": 0,
         "pan_x": 0,
         "pan_y": 0,
+        "zoom": 1.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0,
     }
 
+    def _clamp_zoom(z):
+        return float(max(0.1, min(8.0, float(z))))
+
+    def _current_crop_size(z=None):
+        if z is None:
+            z = float(ui["zoom"])
+        crop_w = int(round(view_w / max(1e-6, z)))
+        crop_h = int(round(view_h / max(1e-6, z)))
+        crop_w = max(32, min(w, crop_w))
+        crop_h = max(32, min(h, crop_h))
+        return crop_w, crop_h
+
     def clamp_pan():
-        ui["pan_x"] = max(0, min(pan_x_max, int(ui["pan_x"])))
-        ui["pan_y"] = max(0, min(pan_y_max, int(ui["pan_y"])))
+        crop_w, crop_h = _current_crop_size()
+        pan_x_max = max(0, w - crop_w)
+        pan_y_max = max(0, h - crop_h)
+        ui["pan_x"] = max(0, min(pan_x_max, int(round(float(ui["pan_x"])))))
+        ui["pan_y"] = max(0, min(pan_y_max, int(round(float(ui["pan_y"])))))
 
     def _toggle_candidate_at(param, click_x, click_y):
-        img_x = int(click_x + param["pan_x"])
-        img_y = int(click_y + param["pan_y"])
+        scale_x = float(param.get("scale_x", 1.0))
+        scale_y = float(param.get("scale_y", 1.0))
+        img_x = int(round(float(param["pan_x"]) + float(click_x) / max(1e-6, scale_x)))
+        img_y = int(round(float(param["pan_y"]) + float(click_y) / max(1e-6, scale_y)))
         if img_x < 0 or img_x >= w or img_y < 0 or img_y >= h:
             return
         best_i = None
@@ -172,6 +190,38 @@ def _interactive_pick(
             param["selected"].add(best_i)
 
     def on_mouse(event, x, y, flags, param):
+        if hasattr(cv2, "EVENT_MOUSEWHEEL") and event in (
+            cv2.EVENT_MOUSEWHEEL,
+            getattr(cv2, "EVENT_MOUSEHWHEEL", -99999),
+        ):
+            get_delta = getattr(cv2, "getMouseWheelDelta", None)
+            if get_delta is not None:
+                delta = int(get_delta(flags))
+            else:
+                delta = int((int(flags) >> 16) & 0xFFFF)
+                if delta & 0x8000:
+                    delta -= 0x10000
+            if delta == 0:
+                return
+            old_z = float(param.get("zoom", 1.0))
+            if delta > 0:
+                new_z = _clamp_zoom(old_z * 1.2)
+            else:
+                new_z = _clamp_zoom(old_z / 1.2)
+            if abs(new_z - old_z) < 1e-9:
+                return
+            old_scale_x = float(param.get("scale_x", old_z))
+            old_scale_y = float(param.get("scale_y", old_z))
+            img_x = float(param["pan_x"]) + float(x) / max(1e-6, old_scale_x)
+            img_y = float(param["pan_y"]) + float(y) / max(1e-6, old_scale_y)
+            param["zoom"] = new_z
+            new_crop_w, new_crop_h = _current_crop_size(new_z)
+            new_scale_x = float(view_w) / max(1.0, float(new_crop_w))
+            new_scale_y = float(view_h) / max(1.0, float(new_crop_h))
+            param["pan_x"] = img_x - float(x) / max(1e-6, new_scale_x)
+            param["pan_y"] = img_y - float(y) / max(1e-6, new_scale_y)
+            clamp_pan()
+            return
         if event == cv2.EVENT_RBUTTONDOWN:
             param["r_down"] = True
             param["dragging"] = False
@@ -189,8 +239,10 @@ def _interactive_pick(
             if param["dragging"]:
                 dx = x - param["last_x"]
                 dy = y - param["last_y"]
-                param["pan_x"] -= dx
-                param["pan_y"] -= dy
+                scale_x = float(param.get("scale_x", 1.0))
+                scale_y = float(param.get("scale_y", 1.0))
+                param["pan_x"] = float(param["pan_x"]) - float(dx) / max(1e-6, scale_x)
+                param["pan_y"] = float(param["pan_y"]) - float(dy) / max(1e-6, scale_y)
                 clamp_pan()
                 param["last_x"] = x
                 param["last_y"] = y
@@ -209,47 +261,59 @@ def _interactive_pick(
 
     while True:
         clamp_pan()
-        x0v = ui["pan_x"]
-        y0v = ui["pan_y"]
-        x1v = min(w, x0v + view_w)
-        y1v = min(h, y0v + view_h)
+        z = float(ui.get("zoom", 1.0))
+        crop_w, crop_h = _current_crop_size()
+        x0v = int(ui["pan_x"])
+        y0v = int(ui["pan_y"])
+        x1v = min(w, x0v + crop_w)
+        y1v = min(h, y0v + crop_h)
         crop = image_np[y0v:y1v, x0v:x1v]
-        canvas = np.zeros((view_h, view_w, 3), dtype=image_np.dtype)
-        canvas[: crop.shape[0], : crop.shape[1]] = crop
-        shift = np.array([[[x0v, y0v]]], dtype=np.int32)
+        canvas = cv2.resize(crop, (view_w, view_h), interpolation=cv2.INTER_LINEAR)
+        scale_x = float(view_w) / max(1.0, float(crop.shape[1]))
+        scale_y = float(view_h) / max(1.0, float(crop.shape[0]))
+        ui["scale_x"] = scale_x
+        ui["scale_y"] = scale_y
+        shift = np.array([x0v, y0v], dtype=np.float32)
         for i, c in enumerate(candidates):
-            contour_i = c["contour"].astype(np.int32).reshape(-1, 1, 2) - shift
+            contour_i = c["contour"].astype(np.float32) - shift
+            contour_i[:, 0] *= scale_x
+            contour_i[:, 1] *= scale_y
+            contour_i = contour_i.astype(np.int32).reshape(-1, 1, 2)
             color = (0, 255, 0) if i in selected else (255, 180, 80)
             cv2.polylines(canvas, [contour_i], isClosed=True, color=color, thickness=2, lineType=cv2.LINE_AA)
             x0, y0, x1, y1 = c["bbox"]
-            dx0, dy0 = x0 - x0v, y0 - y0v
-            dx1, dy1 = x1 - x0v, y1 - y0v
+            dx0 = int(round((float(x0) - float(x0v)) * scale_x))
+            dy0 = int(round((float(y0) - float(y0v)) * scale_y))
+            dx1 = int(round((float(x1) - float(x0v)) * scale_x))
+            dy1 = int(round((float(y1) - float(y0v)) * scale_y))
             cv2.rectangle(canvas, (dx0, dy0), (dx1, dy1), color, 1, lineType=cv2.LINE_AA)
             cv2.putText(canvas, f"{i}", (dx0, max(12, dy0 - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1, cv2.LINE_AA)
 
         info = (
             f"{progress_text}  selected={len(selected)}/{len(candidates)}  "
             f"total_selected={int(total_selected_base) + len(selected)}  "
-            f"right=click toggle / drag pan  arrows/WASD=pan  [f]=all [c]=clear [n]=next [q]=quit"
+            f"wheel=zoom  right=click toggle / drag pan  arrows/WASD=pan  [f]=all [c]=clear [n]=next [q]=quit"
         )
         cv2.rectangle(canvas, (0, 0), (canvas.shape[1], 32), (20, 20, 20), -1)
         cv2.putText(canvas, info, (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (230, 230, 230), 2, cv2.LINE_AA)
 
         cv2.imshow(window_name, cv2.cvtColor(canvas, cv2.COLOR_RGB2BGR))
         key = cv2.waitKeyEx(30)
+        step_x = max(1, int(round(120 / max(1e-6, float(ui.get("scale_x", 1.0))))))
+        step_y = max(1, int(round(120 / max(1e-6, float(ui.get("scale_y", 1.0))))))
         if key in (ord("f"), ord("F")):
             selected.clear()
             selected.update(range(len(candidates)))
         elif key == ord("c"):
             selected.clear()
         elif key in (2424832, ord("a"), ord("A")):
-            ui["pan_x"] -= 120
+            ui["pan_x"] = float(ui["pan_x"]) - float(step_x)
         elif key in (2555904, ord("d"), ord("D")):
-            ui["pan_x"] += 120
+            ui["pan_x"] = float(ui["pan_x"]) + float(step_x)
         elif key in (2490368, ord("w"), ord("W")):
-            ui["pan_y"] -= 120
+            ui["pan_y"] = float(ui["pan_y"]) - float(step_y)
         elif key in (2621440, ord("s"), ord("S")):
-            ui["pan_y"] += 120
+            ui["pan_y"] = float(ui["pan_y"]) + float(step_y)
         elif key == ord("n"):
             return sorted(selected), False
         elif key in (ord("q"), 27):

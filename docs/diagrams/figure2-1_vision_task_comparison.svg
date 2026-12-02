@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="360" viewBox="0 0 1180 360" font-family="'Helvetica Neue', Arial, 'Microsoft YaHei', sans-serif">
+  <rect width="1180" height="360" fill="#ffffff"/>
+
+  <!-- ================= Panel (a) Classification ================= -->
+  <text x="64" y="58" font-size="16" fill="#52606d">(a)</text>
+  <rect x="60" y="72" width="280" height="190" fill="#f6f8f9" stroke="#c2ccd4" stroke-width="1"/>
+  <ellipse cx="145" cy="144" rx="42" ry="52" fill="#ced8e0" stroke="#94a2ae" stroke-width="0.9"/>
+  <ellipse cx="245" cy="164" rx="34" ry="44" fill="#ced8e0" stroke="#94a2ae" stroke-width="0.9"/>
+  <ellipse cx="180" cy="218" rx="40" ry="32" fill="#ced8e0" stroke="#94a2ae" stroke-width="0.9"/>
+  <rect x="152" y="86" width="96" height="30" rx="4" fill="#eef2f5" stroke="#9aa5b1" stroke-width="1"/>
+  <text x="200" y="106" text-anchor="middle" font-size="15" fill="#1f2933">目标</text>
+  <text x="200" y="300" text-anchor="middle" font-size="16" fill="#1f2933">图像分类</text>
+  <text x="200" y="326" text-anchor="middle" font-size="12.5" fill="#7b8794">Classification</text>
+
+  <!-- ================= Panel (b) Object detection ================= -->
+  <text x="454" y="58" font-size="16" fill="#52606d">(b)</text>
+  <rect x="450" y="72" width="280" height="190" fill="#f6f8f9" stroke="#c2ccd4" stroke-width="1"/>
+  <ellipse cx="535" cy="144" rx="42" ry="52" fill="#ced8e0" stroke="#94a2ae" stroke-width="0.9"/>
+  <ellipse cx="635" cy="164" rx="34" ry="44" fill="#ced8e0" stroke="#94a2ae" stroke-width="0.9"/>
+  <ellipse cx="570" cy="218" rx="40" ry="32" fill="#ced8e0" stroke="#94a2ae" stroke-width="0.9"/>
+  <rect x="485" y="86" width="100" height="116" fill="none" stroke="#34688f" stroke-width="1.6"/>
+  <rect x="591" y="112" width="88" height="104" fill="none" stroke="#34688f" stroke-width="1.6"/>
+  <rect x="522" y="178" width="96" height="80" fill="none" stroke="#34688f" stroke-width="1.6"/>
+  <text x="487" y="80" font-size="12" fill="#34688f">目标</text>
+  <text x="593" y="106" font-size="12" fill="#34688f">目标</text>
+  <text x="524" y="172" font-size="12" fill="#34688f">目标</text>
+  <text x="590" y="300" text-anchor="middle" font-size="16" fill="#1f2933">目标检测</text>
+  <text x="590" y="326" text-anchor="middle" font-size="12.5" fill="#7b8794">Object Detection</text>
+
+  <!-- ================= Panel (c) Segmentation ================= -->
+  <text x="844" y="58" font-size="16" fill="#52606d">(c)</text>
+  <rect x="840" y="72" width="280" height="190" fill="#f6f8f9" stroke="#c2ccd4" stroke-width="1"/>
+  <ellipse cx="925" cy="144" rx="42" ry="52" fill="#cfe0ec" stroke="#7f9bb0" stroke-width="0.9"/>
+  <ellipse cx="1025" cy="164" rx="34" ry="44" fill="#d8e6d8" stroke="#8aa98a" stroke-width="0.9"/>
+  <ellipse cx="960" cy="218" rx="40" ry="32" fill="#ece0cf" stroke="#bda57f" stroke-width="0.9"/>
+  <text x="980" y="300" text-anchor="middle" font-size="16" fill="#1f2933">图像分割</text>
+  <text x="980" y="326" text-anchor="middle" font-size="12.5" fill="#7b8794">Segmentation</text>
+</svg>
